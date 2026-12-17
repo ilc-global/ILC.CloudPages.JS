@@ -1,6 +1,6 @@
 # Spec 06: `datetime` column format
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev, request 6.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 6.
 
 ## Key
 

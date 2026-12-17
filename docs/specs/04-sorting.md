@@ -1,6 +1,6 @@
 # Spec 04: Sort by value, and a default sort
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev, request 4.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 4.
 
 ## 4a. Sort on the raw value (fix)
 

@@ -1,6 +1,6 @@
 # Spec 05: Two grouping levels
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev, request 5.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 5.
 
 ## Key
 

@@ -1,6 +1,6 @@
 # Spec 08: Folding groups
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** Israel, 2026-12-16 (feature parity with grouped Jasper reports).
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ILC, 2026-12-16 (feature parity with grouped Jasper reports).
 
 ## Behaviour
 

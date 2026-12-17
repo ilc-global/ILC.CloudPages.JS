@@ -1,6 +1,6 @@
 # Spec 01: Grand total with group subtotals
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev (Jasper converter), request 1.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 1.
 
 ## Setting
 

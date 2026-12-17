@@ -1,6 +1,6 @@
 # Spec 03: Per-column decimals
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev, request 3.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 3.
 
 ## Key
 

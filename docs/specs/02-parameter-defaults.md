@@ -1,6 +1,6 @@
 # Spec 02: Defaults for date ranges and multi dropdowns
 
-**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** ilcreports-dev, request 2.
+**Status:** accepted 2026-12-16, built on feature/report-converter-gaps. **Asked by:** the Jasper report converter, request 2.
 
 ## 2a. Date range `default`
 
@@ -16,8 +16,8 @@ A date range parameter (`"type": "date", "mode": "range"`) takes `default` as a 
   `next_4_weeks`, `this_month`, `this_month_td`, `last_month`,
   `last_month_td`, `next_month`, the same five forms for `quarter` and
   `year`, `last_30`, `last_365`, `next_30`, `next_365`, plus `last_n` and
-  `next_n`. `custom` means no default. (Corrected 2026-12-16: the first list
-  sent to ilcreports-dev left out `next_4_weeks` and the four day-count keys.)
+  `next_n`. `custom` means no default. (Corrected 2026-12-16: the first list left
+  out `next_4_weeks` and the four day-count keys.)
 - `default_n` (a whole number of 1 or more, default 7) and `default_unit`
   (`days`, `weeks`, `months`, `quarters` or `years`, default `days`) apply only
   to `last_n` and `next_n`. "Last 30 days" is `"last_30"`; any other window,

@@ -1,6 +1,6 @@
 # Spec 07: Row cap (`max_rows`), declined
 
-**Status:** declined 2026-12-16. **Asked by:** ilcreports-dev, request 7.
+**Status:** declined 2026-12-16. **Asked by:** the Jasper report converter, request 7.
 
 The request was to show the first N rows with a "showing N of M" notice.
 
