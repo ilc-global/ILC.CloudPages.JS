@@ -36,7 +36,7 @@ uses the first two, with a console warning.
 ## On an older build
 
 **Not safe.** An older build sorts by the first column and repeats group
-headers with partial subtotals. ilcreports-dev emits an array only after this
+headers with partial subtotals. The converter emits an array only after this
 build is on the stable channel. Until then it uses one level (the outer key).
 
 ## Check
