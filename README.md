@@ -67,7 +67,9 @@ That's it. No JavaScript to write — cloudpages.js reads the config and wires e
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `load_on_open` | boolean | `false` | Execute query immediately on page load |
-| `page_length` | number | `25` | DataTables rows per page |
+| `page_length` | number | `100` | Rows per page once the table pages |
+| `paginate_over` | number | `100` | Results with at least this many rows are paged; smaller ones render whole |
+| `paginate_grouped` | boolean | `false` | Page a grouped table too. A grouped table renders whole by default, so folded groups don't count toward a page |
 | `enable_xlsx_export` | boolean | `true` | Show XLSX export option |
 | `enable_csv_export` | boolean | `true` | Show CSV export option |
 | `amount_unit_format` | string | `"$0.00"` | Currency format pattern |
@@ -76,12 +78,15 @@ That's it. No JavaScript to write — cloudpages.js reads the config and wires e
 | `collapsible_parameters` | boolean | `true` | Render parameters in a collapsible panel that auto-collapses after a successful run |
 | `parameters_label` | string | `"Parameters"` | Heading of the collapsible panel |
 | `column_toggles` | boolean | `false` | Runtime show/hide-columns button (requires the DataTables Buttons+ColVis extension vendored) |
-| `group_by` | string | — | Group rows by this column key (requires the DataTables RowGroup extension vendored) |
-| `group_totals` | string[] | — | Column keys subtotaled per group; the totals row tracks runtime column visibility |
+| `group_by` | string or string[] | — | Group rows by this column key, or by two keys (outer, inner). Requires the DataTables RowGroup extension vendored, 1.1 or later for two keys (see [Grouping](docs/column-formatting.md#grouping)) |
+| `group_totals` | string[] | — | Column keys subtotaled per group, at every level; each subtotal row reads "*group* total" |
+| `group_options` | string[] | — | Column keys a user may group by at run time, from the Groups menu |
+| `group_order` | object | `{ "by": "name", "dir": "asc" }` | Order of the groups: `by` is `"name"` or a `group_totals` key, `dir` is `asc` or `desc` |
+| `order_by` | object[] | — | Initial sort, e.g. `[{ "column": "ship_date", "dir": "desc" }]`; clicking a header replaces it (see [Sorting](docs/column-formatting.md#sorting)) |
 | `grand_totals` | string[] | — | Column keys summed in one total row under the table (see [Column Formatting](docs/column-formatting.md#grand-total-row)) |
 | `custom_fields` | object | — | Maps a SQL alias to a Fishbowl record, e.g. `{ "so": "SO" }`. Lets the user add custom fields as columns and filters at the `/*cf:...*/` markers (see [Custom Fields](docs/custom-fields.md)) |
 
-Dropdown parameters accept a static `options` array (`[{ "value": "10", "label": "Entered" }, …]`) as an alternative to `sql`-loaded options; `default` pre-selects by value.
+Dropdown parameters accept a static `options` array (`[{ "value": "10", "label": "Entered" }, …]`) as an alternative to `sql`-loaded options; `default` pre-selects by value, and on a multi dropdown takes an array of values.
 
 ### Parameters (`#parameters`)
 
@@ -93,7 +98,8 @@ Object keyed by parameter name. Each parameter has:
 | `type` | Yes | `string`, `int`, `decimal`, `date`, `time`, `timestamp`, `checkbox`, `dropdown`, `autocomplete` |
 | `mode` | No | `range` (date/time/number), `single`/`multi` (dropdown) |
 | `required` | No | Show validation error if empty |
-| `default` | No | Default value |
+| `default` | No | Default value. A date range takes a preset key such as `"this_month"`; a multi dropdown takes an array (see [Parameter Types](docs/parameter-types.md)) |
+| `default_n`, `default_unit` | No | With a `last_n` / `next_n` date range default: the count and unit (`days`, `weeks`, `months`, `quarters`, `years`) |
 | `sql` | No | SQL to populate dropdown/autocomplete options |
 | `value` | No | Column name for option values |
 | `display` | No | Comma-separated column names for display text |

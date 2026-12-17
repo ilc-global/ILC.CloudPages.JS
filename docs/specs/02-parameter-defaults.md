@@ -8,18 +8,20 @@ A date range parameter (`"type": "date", "mode": "range"`) takes `default` as a 
 
 ```json
 { "type": "date", "mode": "range", "label": "Date", "default": "today" }
-{ "type": "date", "mode": "range", "label": "Date", "default": "last_n", "default_n": 30, "default_unit": "days" }
+{ "type": "date", "mode": "range", "label": "Date", "default": "last_n", "default_n": 90, "default_unit": "days" }
 ```
 
 - Valid keys are the existing preset keys: `all`, `today`, `yesterday`,
   `this_week`, `this_week_td`, `last_week`, `last_week_td`, `next_week`,
-  `this_month`, `this_month_td`, `last_month`, `last_month_td`, `next_month`,
-  the same five forms for `quarter` and `year`, plus `last_n` and `next_n`.
-  `custom` means no default.
+  `next_4_weeks`, `this_month`, `this_month_td`, `last_month`,
+  `last_month_td`, `next_month`, the same five forms for `quarter` and
+  `year`, `last_30`, `last_365`, `next_30`, `next_365`, plus `last_n` and
+  `next_n`. `custom` means no default. (Corrected 2026-12-16: the first list
+  sent to ilcreports-dev left out `next_4_weeks` and the four day-count keys.)
 - `default_n` (a whole number of 1 or more, default 7) and `default_unit`
   (`days`, `weeks`, `months`, `quarters` or `years`, default `days`) apply only
-  to `last_n` and `next_n`. "Last 30 days" is written
-  `"last_n"` + `30` + `"days"`.
+  to `last_n` and `next_n`. "Last 30 days" is `"last_30"`; any other window,
+  such as 90 days, is `"last_n"` + `90` + `"days"`.
 - On load, the preset picker shows the preset and the start and end inputs
   are filled, exactly as if the user had picked it. The dates are worked out
   on the day the page opens.
