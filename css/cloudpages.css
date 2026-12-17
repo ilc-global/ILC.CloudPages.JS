@@ -244,6 +244,23 @@ dialog.cp-cf-dialog::backdrop { background: rgba(0, 0, 0, .5); }
 @media (max-width: 640px) { .cp-cf-row { grid-template-columns: 1fr; } }
 
 /* Grand total row and record links */
-tr.cp-grand-total th { font-weight: 600; border-top: 2px solid var(--bs-border-color, #dee2e6); white-space: nowrap; }
+tr.cp-grand-total th { font-weight: 700; border-top: 3px double var(--bs-emphasis-color, #212529); white-space: nowrap; }
+/* Grouped tables: the first column steps in one level per group, so a
+   row sits under its group header and each total lines up with the
+   header it closes. */
+/* The id keeps these above the S/M/L size rules, which also set padding. */
+#cp-data-table.cp-grouped-1 > tbody > tr:not(.dtrg-group) > td:first-child { padding-left: 1.5rem; }
+#cp-data-table.cp-grouped-2 > tbody > tr:not(.dtrg-group) > td:first-child { padding-left: 2.75rem; }
+#cp-data-table.cp-grouped-2 > tbody > tr.dtrg-group.dtrg-level-1 > :first-child { padding-left: 1.5rem; }
+tr.dtrg-group.dtrg-start.dtrg-level-1 > :first-child { font-weight: 500; }
 a.cp-link { text-decoration: none; }
 a.cp-link:hover { text-decoration: underline; }
+
+/* Groups menu and foldable group headers */
+.cp-groups { position: relative; display: inline-block; }
+.cp-groups-menu { min-width: 260px; }
+.cp-groups-field { display: block; margin-bottom: .5rem; }
+.cp-groups-field > span { display: block; font-size: .8125rem; margin-bottom: 2px; }
+.cp-groups-actions { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .25rem; }
+tr.dtrg-start, tr.dtrg-end.cp-folded { cursor: pointer; user-select: none; }
+.cp-group-toggle { white-space: nowrap; }

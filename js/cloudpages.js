@@ -32,6 +32,10 @@
     var _config = null;
     var _dataTableInstance = null;
     var _lastResultRows = [];
+    // Grouping chosen at run time (Groups menu) and which groups are folded.
+    // Kept across a regroup, reset by a new run.
+    var _groupState = null;
+    var _tableArgs = null;
     var _lastRunMeta = null;   // { title, timestamp, params: [{label, value}] }
 
     function readScriptBlock(id, json) {
@@ -197,7 +201,7 @@
     // --- Date ---
     registerRenderer('date', {
         render: function (key, cfg) {
-            if (cfg.mode === 'range') return renderRangeInput(key, 'date');
+            if (cfg.mode === 'range') return renderRangeInput(key, 'date', null, cfg);
             var input = document.createElement('input');
             input.type = 'date';
             input.className = 'form-control';
@@ -324,6 +328,19 @@
                 : (sel.length === 1 ? sel[0].parentNode.textContent.trim()
                     : sel.length + ' selected');
         }
+        // "default": values ticked as their options arrive. Until the
+        // option list has loaded, getValue returns these (see wrap._cpPending).
+        var defaults = cfg.default === undefined || cfg.default === null ? []
+            : (Array.isArray(cfg.default) ? cfg.default : [cfg.default]).map(String);
+        var matched = {};
+        function finishDefaults() {
+            wrap._cpPending = null;
+            defaults.forEach(function (v) {
+                if (!matched[v]) console.warn('CloudPages: "' + key + '" default value "' + v + '" is not among the options. Skipped.');
+            });
+            update();
+        }
+
         function addOption(value, label) {
             var lab = document.createElement('label');
             lab.className = 'cp-ms-option';
@@ -331,6 +348,7 @@
             cb.type = 'checkbox';
             cb.className = 'form-check-input';
             cb.value = String(value);
+            if (defaults.indexOf(cb.value) >= 0) { cb.checked = true; matched[cb.value] = true; }
             cb.addEventListener('change', update);
             lab.appendChild(cb);
             lab.appendChild(document.createTextNode(' ' + label));
@@ -349,7 +367,9 @@
             cfg.options.forEach(function (o) {
                 addOption(o.value, o.label !== undefined ? o.label : String(o.value));
             });
+            if (defaults.length) finishDefaults();
         } else if (cfg.sql) {
+            if (defaults.length) wrap._cpPending = defaults.slice();
             FB.queryAsync(cfg.sql).then(function (rows) {
                 var displayFields = cfg.display ? cfg.display.split(',') : null;
                 (rows || []).forEach(function (row) {
@@ -358,7 +378,9 @@
                         : row[cfg.value];
                     addOption(row[cfg.value], label);
                 });
+                if (defaults.length) finishDefaults();
             }).catch(function (err) {
+                wrap._cpPending = null;
                 console.error('CloudPages: failed to load options for ' + key + ':', err);
             });
         }
@@ -403,6 +425,7 @@
             var el = document.getElementById(key);
             if (!el) return undefined;
             if (cfg && cfg.mode === 'multi') {
+                if (el._cpPending) return el._cpPending.slice();
                 return Array.prototype.map.call(
                     el.querySelectorAll('.cp-ms-menu input:checked'),
                     function (cb) { return cb.value; });
@@ -711,7 +734,7 @@
     CloudPages.presetDates = presetDates;
 
     // --- Range input helper ---
-    function renderRangeInput(key, type, attrs) {
+    function renderRangeInput(key, type, attrs, cfg) {
         var group = document.createElement('div');
         group.className = 'cp-range-group';
 
@@ -798,6 +821,22 @@
         wrap.appendChild(preset);
         wrap.appendChild(composer);
         wrap.appendChild(group);
+
+        // "default": a preset key, filled in as if the user had picked it.
+        // last_n / next_n take "default_n" and "default_unit".
+        if (cfg && cfg.default !== undefined && cfg.default !== null && cfg.default !== '' && cfg.default !== 'custom') {
+            var known = Array.prototype.some.call(preset.options, function (o) { return o.value === cfg.default; });
+            if (!known) {
+                console.warn('CloudPages: "' + key + '" default "' + cfg.default + '" is not a date preset. Ignored.');
+            } else {
+                preset.value = cfg.default;
+                if (cfg.default_n !== undefined) count.value = String(Math.max(1, parseInt(cfg.default_n, 10) || 7));
+                if (cfg.default_unit) unit.value = cfg.default_unit;
+                if (!unit.value) unit.value = 'days';
+                composer.hidden = preset.value !== 'last_n' && preset.value !== 'next_n';
+                applyPreset();
+            }
+        }
         return wrap;
     }
 
@@ -973,25 +1012,37 @@
     // [6] Table Renderer (DataTables)
     // ═══════════════════════════════════════════════════════════════════
 
-    function formatCurrency(val, format) {
+    // Decimal places from a page-wide unit format ("0.00" → 2); 2 if unset.
+    function formatDecimals(format) {
+        var match = format ? String(format).match(/0\.(0+)/) : null;
+        return match ? match[1].length : 2;
+    }
+
+    // A column's own "decimals" (0–6), or undefined when unset or invalid.
+    var _warnedDecimals = {};
+    function columnDecimals(colCfg) {
+        if (!colCfg || colCfg.decimals === undefined || colCfg.decimals === null) return undefined;
+        var d = colCfg.decimals;
+        if (typeof d === 'number' && Math.floor(d) === d && d >= 0 && d <= 6) return d;
+        var tag = String(d);
+        if (!_warnedDecimals[tag]) {
+            _warnedDecimals[tag] = true;
+            console.warn('CloudPages: column "decimals" must be a whole number from 0 to 6, got ' + tag + '. Ignored.');
+        }
+        return undefined;
+    }
+
+    function formatCurrency(val, format, decimals) {
         var num = parseFloat(val);
         if (isNaN(num)) return val;
-        var decimals = 2;
-        if (format) {
-            var match = format.match(/0\.(0+)/);
-            if (match) decimals = match[1].length;
-        }
+        if (decimals === undefined) decimals = formatDecimals(format);
         return num.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
 
-    function formatNumber(val, format) {
+    function formatNumber(val, format, decimals) {
         var num = parseFloat(val);
         if (isNaN(num)) return val;
-        var decimals = 2;
-        if (format) {
-            var match = format.match(/0\.(0+)/);
-            if (match) decimals = match[1].length;
-        }
+        if (decimals === undefined) decimals = formatDecimals(format);
         return num.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
 
@@ -1008,10 +1059,41 @@
         return whole ? Number(value).toLocaleString('en-US', { maximumFractionDigits: 0 }) : formatNumber(value, settings.qty_unit_format);
     }
 
-    function formatPercent(val) {
+    function formatPercent(val, decimals) {
         var num = parseFloat(val);
         if (isNaN(num)) return val;
-        return (num * 100).toFixed(2) + '%';
+        return (num * 100).toFixed(decimals === undefined ? 2 : decimals) + '%';
+    }
+
+    // MySQL DATETIME text, 'YYYY-MM-DD HH:MM[:SS]' (space or T), read as
+    // local wall-clock time so no time-zone shift happens. Returns a Date,
+    // or null when the text is not that shape.
+    function parseDateTime(val) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(String(val).trim());
+        if (!m) return null;
+        return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    }
+
+    function formatDateTime(val) {
+        if (val === null || val === undefined || val === '') return '';
+        var s = String(val).trim();
+        var d = parseDateTime(s);
+        if (!d || isNaN(d.getTime())) return val;
+        if (!/[ T]\d{2}:\d{2}/.test(s)) return d.toLocaleDateString();
+        return d.toLocaleDateString() + ' ' +
+            d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+
+    // The value a formatted column sorts on: a number, or a time in ms.
+    // Blanks and unparseable values sort first.
+    function sortValue(fmt, data) {
+        if (data === null || data === undefined || data === '') return -Number.MAX_VALUE;
+        if (fmt === 'date' || fmt === 'datetime') {
+            var d = parseDateTime(data) || new Date(data);
+            return isNaN(d.getTime()) ? -Number.MAX_VALUE : d.getTime();
+        }
+        var n = parseFloat(data);
+        return isNaN(n) ? -Number.MAX_VALUE : n;
     }
 
     function formatDate(val) {
@@ -1027,17 +1109,22 @@
     function columnRenderFn(colCfg, settings) {
         var fmt = colCfg ? colCfg.format : null;
         if (!fmt) return null;
+        var dec = columnDecimals(colCfg);
 
         return function (data) {
             switch (fmt) {
-                case 'currency': return formatCurrency(data, settings.amount_unit_format);
+                case 'currency': return formatCurrency(data, settings.amount_unit_format, dec);
                 case 'date': return formatDate(data);
-                case 'number': return formatNumber(data, settings.qty_unit_format);
-                case 'percent': return formatPercent(data);
+                case 'datetime': return formatDateTime(data);
+                case 'number': return formatNumber(data, settings.qty_unit_format, dec);
+                case 'percent': return formatPercent(data, dec);
                 default: return data;
             }
         };
     }
+
+    var SORTABLE_FORMATS = { currency: 1, number: 1, percent: 1, date: 1, datetime: 1 };
+    var NUMERIC_FORMATS = { currency: 1, number: 1, percent: 1 };
 
     function escHtml(val) {
         return String(val === null || val === undefined ? '' : val)
@@ -1108,9 +1195,205 @@
         return row;
     }
 
-    function renderTable(rows, columns, settings) {
+    // ── Grouping at run time: state, folding, and the Groups menu ──────
+
+    function initialGroupState(settings) {
+        var keys = settings.group_by
+            ? (Array.isArray(settings.group_by) ? settings.group_by.slice() : [settings.group_by]) : [];
+        if (keys.length > 2) {
+            console.warn('CloudPages: group_by takes at most two keys; using the first two.');
+            keys = keys.slice(0, 2);
+        }
+        var go = settings.group_order || {};
+        return {
+            keys: keys,
+            order: { by: go.by || 'name', dir: go.dir === 'desc' ? 'desc' : 'asc' },
+            collapsed: {}
+        };
+    }
+
+    // "Outer" for level 0, "Outer\u0001Inner" for level 1.
+    function groupPath(groupRows, groupKeys, level, group) {
+        if (!level) return String(group);
+        var first = groupRows.data()[0] || {};
+        return String(first[groupKeys[0]]) + '\u0001' + group;
+    }
+
+    // Walk the drawn rows in order and hide what sits inside a folded group.
+    // A folded group keeps its header and its subtotal row.
+    // A folded group shows as one row: its subtotal row, labelled
+    // "▸ name (count)". A group with no subtotal row keeps its header.
+    function applyCollapse(table) {
+        var body = table.tBodies[0];
+        if (!body) return;
+        var hasEnd = {};
+        Array.prototype.forEach.call(body.querySelectorAll('tr.dtrg-end[data-cp-path]'), function (tr) {
+            hasEnd[tr.getAttribute('data-cp-level') + '|' + tr.getAttribute('data-cp-path')] = true;
+        });
+        var outerFolded = false, innerFolded = false;
+        Array.prototype.forEach.call(body.rows, function (tr) {
+            var show = true;
+            if (tr.classList.contains('dtrg-start')) {
+                var span = tr.querySelector('.cp-group-toggle');
+                var path = span ? span.getAttribute('data-cp-path') : '';
+                var lvl = span ? span.getAttribute('data-cp-level') : '0';
+                var folded = !!_groupState.collapsed[path];
+                if (span) span.textContent = (folded ? '\u25B8' : '\u25BE') + span.textContent.slice(1);
+                if (lvl === '0') { outerFolded = folded; innerFolded = false; show = !(folded && hasEnd['0|' + path]); }
+                else { innerFolded = folded; show = !outerFolded && !(folded && hasEnd['1|' + path]); }
+            } else if (tr.classList.contains('dtrg-end')) {
+                var epath = tr.getAttribute('data-cp-path');
+                var elvl = tr.getAttribute('data-cp-level');
+                var efolded = !!_groupState.collapsed[epath];
+                show = elvl === '0' || !outerFolded;
+                tr.classList.toggle('cp-folded', efolded);
+                var lab = tr.querySelector('.cp-group-label');
+                if (lab) lab.textContent = tr.getAttribute(efolded ? 'data-cp-folded' : 'data-cp-open');
+            } else {
+                show = !(outerFolded || innerFolded);
+            }
+            tr.style.display = show ? '' : 'none';
+        });
+    }
+
+    function groupPaths(rows, keys, level) {
+        var seen = {}, out = [];
+        rows.forEach(function (r) {
+            var p = level === 0 ? String(r[keys[0]]) : String(r[keys[0]]) + '\u0001' + r[keys[1]];
+            if (!seen[p]) { seen[p] = true; out.push(p); }
+        });
+        return out;
+    }
+
+    // "Groups" next to "Columns": what to group by (settings.group_options),
+    // how to order the groups, and fold/unfold all. Shown when the table is
+    // grouped or group_options is set.
+    function buildGroupsMenu(container, rows, columns, settings, groupKeys) {
+        var options = (settings.group_options || []).filter(function (k) {
+            return rows.some(function (r) { return k in r; });
+        });
+        if (!groupKeys.length && !options.length) return;
+        var toolbar = container.querySelector('.cp-table-toolbar > div');
+        if (!toolbar) return;
+        var label = function (k) { return (columns[k] && columns[k].label) || snakeToTitle(k); };
+
+        var wrap = document.createElement('div');
+        wrap.className = 'cp-groups';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary dropdown-toggle cp-groups-btn';
+        btn.textContent = 'Groups';
+        var pop = document.createElement('div');
+        pop.className = 'cp-export-options cp-groups-menu';
+        pop.hidden = true;
+        wrap.appendChild(btn);
+        wrap.appendChild(pop);
+        toolbar.insertBefore(wrap, toolbar.children[1] || null);
+
+        function field(text, control) {
+            var row = document.createElement('label');
+            row.className = 'cp-groups-field';
+            var span = document.createElement('span');
+            span.textContent = text;
+            row.appendChild(span);
+            row.appendChild(control);
+            pop.appendChild(row);
+            return control;
+        }
+        function select(items, value) {
+            var sel = document.createElement('select');
+            sel.className = 'form-select form-select-sm';
+            items.forEach(function (it) {
+                var o = document.createElement('option');
+                o.value = it[0];
+                o.textContent = it[1];
+                sel.appendChild(o);
+            });
+            sel.value = value;
+            return sel;
+        }
+        function regroup() {
+            var a = _tableArgs;
+            renderTable(a.rows, a.columns, a.settings, true);
+        }
+
+        if (options.length) {
+            var choices = [['', 'None']].concat(options.map(function (k) { return [k, label(k)]; }));
+            var g1 = field('Group by', select(choices, groupKeys[0] || ''));
+            var g2 = field('Then by', select(choices, groupKeys[1] || ''));
+            g2.disabled = !g1.value;
+            var onGroup = function () {
+                var keys = [g1.value, g2.value].filter(Boolean);
+                if (keys.length === 2 && keys[0] === keys[1]) keys = [keys[0]];
+                _groupState.keys = keys;
+                _groupState.collapsed = {};
+                regroup();
+            };
+            g1.addEventListener('change', onGroup);
+            g2.addEventListener('change', onGroup);
+        }
+
+        if (groupKeys.length) {
+            var orders = [['name|asc', 'Name, A to Z'], ['name|desc', 'Name, Z to A']];
+            (settings.group_totals || []).forEach(function (k) {
+                orders.push([k + '|desc', label(k) + ', high to low']);
+                orders.push([k + '|asc', label(k) + ', low to high']);
+            });
+            var cur = _groupState.order.by + '|' + _groupState.order.dir;
+            var ord = field('Order groups by', select(orders, cur));
+            ord.addEventListener('change', function () {
+                var parts = ord.value.split('|');
+                _groupState.order = { by: parts[0], dir: parts[1] };
+                regroup();
+            });
+
+            var acts = document.createElement('div');
+            acts.className = 'cp-groups-actions';
+            function action(text, fn) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'btn btn-sm btn-outline-secondary';
+                b.textContent = text;
+                b.addEventListener('click', function () {
+                    fn();
+                    applyCollapse(document.getElementById('cp-data-table'));
+                });
+                acts.appendChild(b);
+            }
+            action('Expand all', function () { _groupState.collapsed = {}; });
+            if (groupKeys.length > 1) {
+                action('Show ' + label(groupKeys[1]) + ' totals', function () {
+                    _groupState.collapsed = {};
+                    groupPaths(rows, groupKeys, 1).forEach(function (p) { _groupState.collapsed[p] = true; });
+                });
+            }
+            action('Collapse all', function () {
+                // Every level folds, so opening a customer shows its orders
+                // folded to their totals.
+                _groupState.collapsed = {};
+                groupKeys.forEach(function (k, lvl) {
+                    groupPaths(rows, groupKeys, lvl).forEach(function (p) { _groupState.collapsed[p] = true; });
+                });
+            });
+            pop.appendChild(acts);
+        }
+
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            pop.hidden = !pop.hidden;
+        });
+        document.addEventListener('click', function (e) {
+            if (!pop.hidden && !wrap.contains(e.target)) pop.hidden = true;
+        });
+    }
+
+    function renderTable(rows, columns, settings, keepGroupState) {
         var container = document.getElementById('tableContainer');
         if (!container) return;
+        _tableArgs = { rows: rows, columns: columns, settings: settings };
+        // A new run keeps the user's grouping and group order, and unfolds.
+        if (!_groupState) _groupState = initialGroupState(settings);
+        else if (!keepGroupState) _groupState.collapsed = {};
 
         // Destroy existing DataTable
         if (_dataTableInstance) {
@@ -1131,6 +1414,35 @@
 
         _lastResultRows = rows;
 
+        // Grouping for this draw: the Groups menu's choice, else group_by.
+        var groupKeys = _groupState.keys.filter(function (k) {
+            return rows.some(function (r) { return k in r; });
+        });
+        // Groups ordered by a total need that total on every row as a
+        // hidden sort value (__cp_g0, __cp_g1); export and toggles skip them.
+        var orderBy = _groupState.order.by;
+        var orderDir = _groupState.order.dir === 'desc' ? 'desc' : 'asc';
+        if (groupKeys.length && orderBy && orderBy !== 'name') {
+            var sums = {};
+            rows.forEach(function (r) {
+                var n = parseFloat(r[orderBy]);
+                if (isNaN(n)) n = 0;
+                var path = '';
+                groupKeys.forEach(function (k, lvl) {
+                    path += (lvl ? '\u0001' : '') + r[k];
+                    sums[path] = (sums[path] || 0) + n;
+                });
+            });
+            rows = rows.map(function (r) {
+                var out = Object.assign({}, r), path = '';
+                groupKeys.forEach(function (k, lvl) {
+                    path += (lvl ? '\u0001' : '') + r[k];
+                    out['__cp_g' + lvl] = sums[path];
+                });
+                return out;
+            });
+        }
+
         // Build column definitions from the union of all row keys — rows from
         // SQL are uniform, but demo/JSON rows may omit keys per row.
         var keySet = {};
@@ -1142,6 +1454,9 @@
         });
         var dtColumns = allKeys.map(function (key) {
             var colCfg = columns[key] || {};
+            if (key.indexOf('__cp_') === 0) {
+                return { data: key, title: '', visible: false, searchable: false, className: 'cp-internal', defaultContent: '' };
+            }
             var def = {
                 data: key,
                 title: colCfg.label || snakeToTitle(key),
@@ -1149,14 +1464,21 @@
                 defaultContent: ''
             };
             if (colCfg.width) def.width = colCfg.width;
+            // Amounts (number, currency, percent) right-align, header and
+            // footer included, so the digits line up.
+            if (NUMERIC_FORMATS[colCfg.format]) def.className = 'dt-right';
+            else if (colCfg.format === 'date' || colCfg.format === 'datetime') def.className = 'text-nowrap';
             var renderFn = columnRenderFn(colCfg, settings);
-            if (colCfg.link && CloudPages.linksEnabled()) {
+            var byValue = renderFn && SORTABLE_FORMATS[colCfg.format];
+            var withLink = colCfg.link && CloudPages.linksEnabled();
+            if (renderFn || withLink) {
+                // Formatted columns sort on the raw value; display and
+                // search use the formatted text.
                 def.render = function (data, type, row) {
+                    if (byValue && (type === 'sort' || type === 'type')) return sortValue(colCfg.format, data);
                     var text = renderFn ? renderFn(data) : data;
-                    return type === 'display' ? linkCellHtml(colCfg, key, row, text) : text;
+                    return withLink && type === 'display' ? linkCellHtml(colCfg, key, row, text) : text;
                 };
-            } else if (renderFn) {
-                def.render = function (data) { return renderFn(data); };
             }
             return def;
         });
@@ -1183,7 +1505,10 @@
         // Pagination: small result sets render whole (computers are fast);
         // beyond settings.paginate_over (default 100) paginate at
         // settings.page_length (default 100) per page.
-        var paginate = rows.length >= (settings.paginate_over || 100);
+        // A grouped table renders whole unless settings.paginate_grouped:
+        // folded groups would otherwise still count toward each page.
+        var paginate = rows.length >= (settings.paginate_over || 100) &&
+            (!groupKeys.length || settings.paginate_grouped === true);
 
         // Initialize DataTable
         var dtConfig = {
@@ -1201,7 +1526,7 @@
         // degrades silently to a plain table when absent.
         var hasButtons = settings.column_toggles && $.fn.dataTable.Buttons;
         if (hasButtons) {
-            dtConfig.buttons = [{ extend: 'colvis', text: 'Columns' }];
+            dtConfig.buttons = [{ extend: 'colvis', text: 'Columns', columns: ':not(.cp-internal)' }];
         }
 
         // One toolbar row above the table: [Columns] [Show N entries] left,
@@ -1215,18 +1540,53 @@
 
         // Grouped rows with per-group subtotals (settings.group_by +
         // settings.group_totals). Requires the RowGroup extension vendored.
-        if (settings.group_by && $.fn.dataTable.RowGroup) {
-            var groupKey = settings.group_by;
+        var keyIndex = {};
+        allKeys.forEach(function (k, i) { keyIndex[k] = i; });
+
+        // settings.order_by: [{column, dir}] — the order the table first
+        // draws in. Clicking a header replaces it.
+        if (Array.isArray(settings.order_by)) {
+            dtConfig.order = settings.order_by.map(function (o) {
+                var col = o && (o.column || o.col);
+                if (keyIndex[col] === undefined) {
+                    console.warn('CloudPages: order_by column "' + col + '" is not in the result. Skipped.');
+                    return null;
+                }
+                return [keyIndex[col], String(o.dir || 'asc').toLowerCase() === 'desc' ? 'desc' : 'asc'];
+            }).filter(Boolean);
+        }
+
+        // Grouped rows with per-group subtotals (settings.group_by +
+        // settings.group_totals). group_by is one key, or an array of two
+        // (outer, inner) for two levels. Requires the RowGroup extension
+        // vendored (1.1+ for two levels).
+        if (groupKeys.length && $.fn.dataTable.RowGroup) {
+            var groupKey = groupKeys.length === 1 ? groupKeys[0] : groupKeys;
             var totalKeys = settings.group_totals || [];
-            var keyIndex = {};
-            allKeys.forEach(function (k, i) { keyIndex[k] = i; });
-            dtConfig.orderFixed = [[keyIndex[groupKey] || 0, 'asc']];
+            dtConfig.orderFixed = [];
+            groupKeys.forEach(function (k, lvl) {
+                if (orderBy && orderBy !== 'name' && keyIndex['__cp_g' + lvl] !== undefined) {
+                    dtConfig.orderFixed.push([keyIndex['__cp_g' + lvl], orderDir]);
+                    dtConfig.orderFixed.push([keyIndex[k] || 0, 'asc']);
+                } else {
+                    dtConfig.orderFixed.push([keyIndex[k] || 0, orderDir]);
+                }
+            });
             dtConfig.rowGroup = {
                 dataSrc: groupKey,
-                startRender: function (groupRows, group) {
-                    return group + ' (' + groupRows.count() + ')';
+                // A caret marks each header as foldable; the path names the
+                // group (outer value, then inner) for the folded set.
+                startRender: function (groupRows, group, level) {
+                    var path = groupPath(groupRows, groupKeys, level, group);
+                    var span = document.createElement('span');
+                    span.className = 'cp-group-toggle';
+                    span.setAttribute('data-cp-path', path);
+                    span.setAttribute('data-cp-level', String(level));
+                    span.textContent = (_groupState.collapsed[path] ? '\u25B8 ' : '\u25BE ') +
+                        group + ' (' + groupRows.count() + ')';
+                    return span;
                 },
-                endRender: totalKeys.length ? function (groupRows) {
+                endRender: totalKeys.length ? function (groupRows, group, level) {
                     var totals = {};
                     totalKeys.forEach(function (k) { totals[k] = 0; });
                     groupRows.data().each(function (row) {
@@ -1239,17 +1599,29 @@
                     // so runtime column toggles keep the totals row aligned.
                     var visible = groupRows.table().columns().visible().toArray();
                     var firstVisible = visible.indexOf(true);
+                    // With two levels the inner subtotal is lighter, so the
+                    // outer one reads as the larger total.
+                    var weight = groupKeys.length > 1 && level === groupKeys.length - 1 ? '' : '600';
                     var tr = document.createElement('tr');
+                    tr.setAttribute('data-cp-level', String(level || 0));
+                    // Folded, this row stands in for the whole group: the
+                    // label becomes the header text and a click unfolds it.
+                    tr.setAttribute('data-cp-path', groupPath(groupRows, groupKeys, level || 0, group));
+                    tr.setAttribute('data-cp-open', group + ' total');
+                    tr.setAttribute('data-cp-folded', '\u25B8 ' + group + ' (' + groupRows.count() + ')');
                     allKeys.forEach(function (k, i) {
                         if (!visible[i]) return;
                         var td = document.createElement('td');
                         if (totals[k] !== undefined) {
                             var renderFn = columnRenderFn(columns[k], settings);
+                            if (NUMERIC_FORMATS[(columns[k] || {}).format] || !(columns[k] || {}).format) td.className = 'dt-right';
                             td.textContent = renderFn ? renderFn(totals[k]) : totalText(groupRows.data().toArray(), k, totals[k], settings);
-                            td.style.fontWeight = '600';
+                            td.style.fontWeight = weight;
                         } else if (i === firstVisible) {
-                            td.textContent = 'Total';
-                            td.style.fontWeight = '600';
+                            td.textContent = group + ' total';
+                            td.className = 'cp-group-label';
+                            td.style.fontWeight = weight;
+                            td.style.whiteSpace = 'nowrap';
                         }
                         tr.appendChild(td);
                     });
@@ -1281,7 +1653,27 @@
             };
         }
 
+        // Grouped tables indent the first column one step per level, so
+        // rows read as belonging to their group (see cloudpages.css).
+        if (dtConfig.rowGroup) table.classList.add('cp-grouped-' + groupKeys.length);
+
+        if (dtConfig.rowGroup) {
+            dtConfig.drawCallback = function () { applyCollapse(table); };
+            table.addEventListener('click', function (e) {
+                var tr = e.target.closest ? e.target.closest('tr.dtrg-start, tr.dtrg-end.cp-folded') : null;
+                if (!tr) return;
+                var span = tr.querySelector('.cp-group-toggle');
+                var path = span ? span.getAttribute('data-cp-path') : tr.getAttribute('data-cp-path');
+                if (path === null) return;
+                if (_groupState.collapsed[path]) delete _groupState.collapsed[path];
+                else _groupState.collapsed[path] = true;
+                applyCollapse(table);
+            });
+        }
+
         _dataTableInstance = $(table).DataTable(dtConfig);
+
+        buildGroupsMenu(container, rows, columns, settings, groupKeys);
 
         applySize(currentSize(settings));
 
@@ -1419,7 +1811,10 @@
                 var fmt = (columns[k] || {}).format;
                 var v = row[k];
                 if (v !== null && v !== undefined && v !== '') {
-                    if (fmt === 'date') {
+                    if (fmt === 'datetime') {
+                        var dt = parseDateTime(v);
+                        if (dt && !isNaN(dt.getTime())) v = dt;
+                    } else if (fmt === 'date') {
                         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
                         if (m) v = new Date(+m[1], +m[2] - 1, +m[3]);
                         else if (!isNaN(new Date(v).getTime())) v = new Date(v);
@@ -1441,10 +1836,14 @@
             var range = XLSX.utils.decode_range(ws['!ref']);
             keys.forEach(function (k, c) {
                 var fmt = (columns[k] || {}).format;
+                var dec = columnDecimals(columns[k]);
+                var settings = (_config && _config.settings) || {};
+                function places(n) { return n > 0 ? '.' + new Array(n + 1).join('0') : ''; }
                 var z = fmt === 'date' ? 'mm/dd/yyyy'
-                    : fmt === 'currency' ? '$#,##0.00'
-                    : fmt === 'number' ? '#,##0.00'
-                    : fmt === 'percent' ? '0.00%'
+                    : fmt === 'datetime' ? 'mm/dd/yyyy h:mm AM/PM'
+                    : fmt === 'currency' ? '$#,##0' + places(dec !== undefined ? dec : formatDecimals(settings.amount_unit_format))
+                    : fmt === 'number' ? '#,##0' + places(dec !== undefined ? dec : formatDecimals(settings.qty_unit_format))
+                    : fmt === 'percent' ? '0' + places(dec !== undefined ? dec : 2) + '%'
                     : null;
                 if (!z) return;
                 for (var r = range.s.r + 1; r <= range.e.r; r++) {
@@ -2476,6 +2875,23 @@
             .replace(/[\\/:*?"<>|]+/g, '-');
     }
 
+    // The rows an export writes: every row (search does not apply), in
+    // the table's current order — order_by, the group columns, or the
+    // header the user last clicked.
+    function exportRows() {
+        if (!_dataTableInstance) return _lastResultRows;
+        try {
+            return _dataTableInstance.rows({ order: 'current', search: 'none' }).data().toArray()
+                .map(function (r) {
+                    var out = {};
+                    Object.keys(r).forEach(function (k) { if (k.indexOf('__cp_') !== 0) out[k] = r[k]; });
+                    return out;
+                });
+        } catch (e) {
+            return _lastResultRows;
+        }
+    }
+
     function buildExportUI(legacyBtn, settings) {
         var group = document.createElement('div');
         group.className = 'cp-export-group';
@@ -2484,7 +2900,7 @@
             if (!_lastResultRows.length) return;
             var f = EXPORT_FORMATS[format];
             var name = (opts && opts.filename) || defaultFilename(settings);
-            f.fn(_lastResultRows, name, {
+            f.fn(exportRows(), name, {
                 includeParams: opts && 'includeParams' in opts ? opts.includeParams : f.includeParamsDefault
             });
         }
