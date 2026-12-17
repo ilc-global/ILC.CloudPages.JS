@@ -113,6 +113,30 @@ in the inputs, so demo filtering and SQL binding are unaffected.
 }
 ```
 
+**Default preset.** A range opens on a preset when `default` names one.
+The dates are worked out on the day the page opens:
+
+```json
+{ "date_issued": { "label": "Date Issued", "type": "date", "mode": "range", "default": "this_month" } }
+```
+
+| Key | Range |
+|-----|-------|
+| `all` | No dates (both empty) |
+| `today`, `yesterday` | That day |
+| `this_week`, `last_week`, `next_week`, `this_week_td`, `last_week_td`, `next_4_weeks` | Sunday-start weeks; `_td` ends today |
+| `this_month`, `last_month`, `next_month`, `this_month_td`, `last_month_td` | Calendar months |
+| `this_quarter`, `last_quarter`, `next_quarter`, `this_quarter_td`, `last_quarter_td` | Calendar quarters |
+| `this_year`, `last_year`, `next_year`, `this_year_td`, `last_year_td` | Calendar years |
+| `last_30`, `last_365`, `next_30`, `next_365` | Rolling days, counting today |
+| `last_n`, `next_n` | Rolling window set by `default_n` (default 7) and `default_unit` (`days`, `weeks`, `months`, `quarters`, `years`; default `days`) |
+
+```json
+{ "date_issued": { "type": "date", "mode": "range", "default": "last_n", "default_n": 90, "default_unit": "days" } }
+```
+
+An unknown key is ignored, with a console warning, and the range opens empty.
+
 **Single mode** renders: `<input type="date">`
 **Range mode** renders: two date inputs with a "to" divider
 
@@ -226,6 +250,21 @@ Select input populated from a SQL query. Supports single and multi-select.
 | `mode` | `"single"` (default) or `"multi"` |
 
 **Value:** Single mode returns a string. Multi mode returns an array of strings.
+
+**Defaults.** Single mode takes one value. Multi mode takes an array:
+
+```json
+{ "status": { "label": "Status", "type": "dropdown", "mode": "multi",
+              "sql": "SELECT id, name FROM sostatus", "value": "id", "display": "name",
+              "default": ["20", "25"] } }
+```
+
+- Values are compared as strings, and matching options are ticked as they
+  load.
+- A value that never appears among the options is skipped, with a console
+  warning.
+- Until SQL-loaded options arrive, the parameter returns the default array.
+  That way a report run straight away is still filtered.
 
 **Multi-value SQL binding:** When a multi-select dropdown returns `["10", "20", "30"]`, the SQL placeholder `:locations` is expanded:
 
