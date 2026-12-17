@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="fb_title" content="Grouping and Formats">
+    <meta name="fb_description" content="Two-level groups, folding, decimals, datetime, defaults and sorting.">
+    <meta name="ilc_page_type" content="report">
+    <title>Grouping and Formats</title>
+    <link rel="stylesheet" href="https://<ilc-cdn>/vendor/bootstrap/5.3.3/bootstrap.min.css"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://<ilc-cdn>/vendor/datatables/1.13.8/dataTables.bootstrap5.min.css"
+          integrity="sha384-ok3J6xA9oQqai5C9ytYveFsBeKgoGk4T+NExsr6hoIKjZdv9SJcmx2mafwUWRNf9" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://<ilc-cdn>/vendor/datatables-buttons/2.4.2/buttons.bootstrap5.min.css"
+          integrity="sha384-ElnGX1+feu5KEucSXJLJE9peLXQ3kZDXmq9a2q6nS26zB8zJ7j6ZlljCktlrgsUx" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://<ilc-cdn>/vendor/datatables-rowgroup/1.4.1/rowGroup.bootstrap5.min.css"
+          integrity="sha384-Rj6fkZegbvuzZ6XuR6+R7a5orEwiiWM1rlq7854UVoNPRoYhPH9hOzCYeIppf4qw" crossorigin="anonymous">
+    <link rel="stylesheet" href="../../css/cloudpages.css">
+
+    <script src="https://<ilc-cdn>/vendor/jquery/3.7.1/jquery.min.js"
+            integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables/1.13.8/jquery.dataTables.min.js"
+            integrity="sha384-Udt767MMeKelGRBxaCfxX88YDLbViYdQ7T/gkRoB197Jf+OviZ+lsaRAOpS/MIjf" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables/1.13.8/dataTables.bootstrap5.min.js"
+            integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables-buttons/2.4.2/dataTables.buttons.min.js"
+            integrity="sha384-D7Ifmm6VZVyjXndPxbvw6UXiK3Vixw1lgK5y+0pVVaQvzHPCpx8atng0IjL5wdcQ" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables-buttons/2.4.2/buttons.bootstrap5.min.js"
+            integrity="sha384-8Fm9OFhJ1epvcmDiJTZ2SFHHZoCp/xJ8Ld7wG7/aUwGni32fG7LIhsNTFfEtUaSv" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables-buttons/2.4.2/buttons.colVis.min.js"
+            integrity="sha384-dyI79OT6UE9qWK4x3HAQSilUPj6TfmkE8pX6KeBTyrhOaNrk7cbvUZUDMuC8S7/k" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/datatables-rowgroup/1.4.1/dataTables.rowGroup.min.js"
+            integrity="sha384-R0lblCrPr1hlBFNiKAjURxyaWnTy1xOiTD2+q26ZANqCIOo/Xhh4fBf56DVks91W" crossorigin="anonymous"></script>
+    <script src="https://<ilc-cdn>/vendor/xlsx/0.20.1/xlsx.full.min.js"
+            integrity="sha384-QCIdq2UMVEoSRhR3ZWZwdz2/pivLowr+eokFMdYyukq7qI26VYRxFa4Nl6FKetmL" crossorigin="anonymous"></script>
+
+    <script src="https://<ilc-cdn>/fb/v2026.07.31.7/fb.js"></script>
+    <script src="../../js/cloudpages.js"></script>
+    <style>
+        .review { font-size: .875rem; }
+        .review li { margin-bottom: .25rem; }
+        .layouts a { margin-right: .75rem; }
+        .layouts a.active { font-weight: 700; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="container-fluid py-3">
+  <header class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h4 class="mb-0">Sales Order Lines</h4>
+      <span class="text-muted small">Grouping and formats test page (specs 01–09 in docs/specs). Demo data.</span>
+    </div>
+    <div class="d-flex align-items-center gap-2"><div id="cp-controls"></div></div>
+  </header>
+
+  <details class="card mb-3 review" open>
+    <summary class="card-header">What to look at</summary>
+    <div class="card-body">
+      <div class="layouts mb-2">Layout:
+        <a href="?layout=two">Two group levels</a>
+        <a href="?layout=one">One level</a>
+        <a href="?layout=flat">No groups</a>
+      </div>
+      <ol class="mb-0">
+        <li><b>Grand total (spec 01).</b> The last row, under a double rule. It should equal the sum of the customer totals. Type in the search box and it follows.</li>
+        <li><b>Defaults (spec 02).</b> <i>Order date</i> opens on "This Month", so the November orders are left out. <i>Status</i> opens with Issued and In Progress ticked (its options load the way SQL options do). The config also asks for a value "99", which doesn't exist, so the console shows a warning.</li>
+        <li><b>Decimals (spec 03).</b> Qty has 0 decimals with thousands separators. Unit price has 4. Margin % has 1. Amount uses the page default of 2. The subtotals and the XLSX export follow the same settings.</li>
+        <li><b>Sorting (spec 04).</b> The table opens sorted by Amount, highest first (<code>order_by</code>), inside the groups. Click Amount, Unit price or Scheduled: they sort by value, so $900.00 comes before $1,030.00. Exports follow the sort on screen.</li>
+        <li><b>Two levels (spec 05).</b> Customer, then SO. The inner header is indented and the inner subtotal is lighter. Each total row is labelled, for example "Acme Supply total".</li>
+        <li><b>Folding (spec 08).</b> Click any group header to fold it (▾ open, ▸ folded). A folded group keeps its header and its total. The <b>Groups</b> button next to Columns has Expand all, Collapse all (customer totals only) and Show SO totals.</li>
+        <li><b>Run-time grouping (spec 09).</b> In <b>Groups</b>, "Group by" / "Then by" pick from Customer, SO, Part and Order date, or None. "Order groups by" sorts the groups by name or by a total. This page opens with the biggest customer by Amount first (<code>group_order</code>).</li>
+        <li><b>Datetime (spec 06).</b> Scheduled shows the date with a short time, no seconds, and the same wall-clock time as the data.</li>
+      </ol>
+    </div>
+  </details>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div id="parametersContainer"></div>
+      <div class="d-flex gap-2 mt-2">
+        <button id="submitButton" class="btn btn-primary">Run</button>
+        <button id="exportBtn" class="btn btn-outline-secondary">Export</button>
+      </div>
+    </div>
+  </div>
+  <div id="tableContainer"></div>
+</div>
+
+<script id="settings" type="application/json">
+{
+  "title": "Sales Order Lines",
+  "load_on_open": true,
+  "column_toggles": true,
+  "group_by": ["customer", "so_num"],
+  "group_totals": ["qty", "amount"],
+  "grand_totals": ["qty", "amount"],
+  "order_by": [{ "column": "amount", "dir": "desc" }],
+  "group_options": ["customer", "so_num", "part", "order_date"],
+  "group_order": { "by": "amount", "dir": "desc" }
+}
+</script>
+
+<script id="parameters" type="application/json">
+{
+  "order_date": { "label": "Order date", "type": "date", "mode": "range", "default": "this_month" },
+  "status": { "label": "Status", "type": "dropdown", "mode": "multi",
+              "sql": "SELECT id, name FROM sostatus", "value": "id", "display": "name",
+              "default": ["20", "25", "99"], "demo_column": "status_id" },
+  "customer": { "label": "Customer contains", "type": "string" }
+}
+</script>
+
+<script id="query" type="text/plain">
+SELECT so.num AS so_num, soitem.soLineItem AS line, customer.name AS customer,
+       DATE(so.dateIssued) AS order_date, soitem.dateScheduledFulfillment AS scheduled,
+       so.statusId AS status_id, product.num AS part, product.description AS description,
+       soitem.qtyOrdered AS qty, soitem.unitPrice AS unit_price, soitem.totalPrice AS amount,
+       0 AS margin_pct
+FROM so JOIN soitem ON soitem.soId = so.id JOIN customer ON customer.id = so.customerId
+JOIN product ON product.id = soitem.productId
+WHERE so.dateIssued BETWEEN :order_date_start AND :order_date_end
+  AND so.statusId IN (:status)
+  AND customer.name LIKE CONCAT('%', :customer, '%')
+</script>
+
+<script id="columns" type="application/json">
+{
+  "so_num":      { "label": "SO" },
+  "line":        { "label": "Line" },
+  "customer":    { "label": "Customer" },
+  "order_date":  { "label": "Order date", "format": "date" },
+  "scheduled":   { "label": "Scheduled", "format": "datetime" },
+  "status_id":   { "visible": false },
+  "part":        { "label": "Part" },
+  "description": { "label": "Description" },
+  "qty":         { "label": "Qty", "format": "number", "decimals": 0 },
+  "unit_price":  { "label": "Unit price", "format": "currency", "decimals": 4 },
+  "amount":      { "label": "Amount", "format": "currency" },
+  "margin_pct":  { "label": "Margin %", "format": "percent", "decimals": 1 }
+}
+</script>
+
+<script id="demo" type="application/json">
+{
+ "query": [
+  {
+   "so_num": "5101",
+   "line": 1,
+   "customer": "Acme Supply",
+   "order_date": "2026-11-14",
+   "scheduled": "2026-11-14 14:05:33",
+   "status_id": 20,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 96,
+   "unit_price": 9.4325,
+   "amount": 905.52,
+   "margin_pct": 0.3533
+  },
+  {
+   "so_num": "5101",
+   "line": 2,
+   "customer": "Acme Supply",
+   "order_date": "2026-11-14",
+   "scheduled": "2026-11-14 14:05:33",
+   "status_id": 20,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 2500,
+   "unit_price": 112.5,
+   "amount": 281250.0,
+   "margin_pct": 0.112
+  },
+  {
+   "so_num": "5101",
+   "line": 3,
+   "customer": "Acme Supply",
+   "order_date": "2026-11-14",
+   "scheduled": "2026-11-14 14:05:33",
+   "status_id": 20,
+   "part": "MOTOR-X",
+   "description": "Motor, 0.5 hp",
+   "qty": 250,
+   "unit_price": 215.0,
+   "amount": 53750.0,
+   "margin_pct": 0.1108
+  },
+  {
+   "so_num": "5102",
+   "line": 1,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-02",
+   "scheduled": "2026-12-02 08:00:00",
+   "status_id": 20,
+   "part": "MOTOR-X",
+   "description": "Motor, 0.5 hp",
+   "qty": 40,
+   "unit_price": 215.0,
+   "amount": 900.0,
+   "margin_pct": 0.3628
+  },
+  {
+   "so_num": "5102",
+   "line": 2,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-02",
+   "scheduled": "2026-12-02 08:00:00",
+   "status_id": 20,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 12,
+   "unit_price": 0.1875,
+   "amount": 1030.0,
+   "margin_pct": 0.0921
+  },
+  {
+   "so_num": "5102",
+   "line": 3,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-02",
+   "scheduled": "2026-12-02 08:00:00",
+   "status_id": 20,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 96,
+   "unit_price": 112.5,
+   "amount": 10800.0,
+   "margin_pct": 0.3446
+  },
+  {
+   "so_num": "5102",
+   "line": 4,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-02",
+   "scheduled": "2026-12-02 09:30:00",
+   "status_id": 20,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 1200,
+   "unit_price": 6.0,
+   "amount": 7200.0,
+   "margin_pct": 0.2809
+  },
+  {
+   "so_num": "5103",
+   "line": 1,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-09",
+   "scheduled": "2026-12-09 09:30:00",
+   "status_id": 25,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 250,
+   "unit_price": 9.4325,
+   "amount": 2358.12,
+   "margin_pct": 0.0816
+  },
+  {
+   "so_num": "5103",
+   "line": 2,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-09",
+   "scheduled": "2026-12-09 09:30:00",
+   "status_id": 25,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 12,
+   "unit_price": 6.0,
+   "amount": 72.0,
+   "margin_pct": 0.3026
+  },
+  {
+   "so_num": "5104",
+   "line": 1,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-15",
+   "scheduled": "2026-12-15 14:05:33",
+   "status_id": 60,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 1200,
+   "unit_price": 9.4325,
+   "amount": 11319.0,
+   "margin_pct": 0.2544
+  },
+  {
+   "so_num": "5104",
+   "line": 2,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-15",
+   "scheduled": "2026-12-15 08:00:00",
+   "status_id": 60,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 4,
+   "unit_price": 0.1875,
+   "amount": 0.75,
+   "margin_pct": 0.2715
+  },
+  {
+   "so_num": "5104",
+   "line": 3,
+   "customer": "Acme Supply",
+   "order_date": "2026-12-15",
+   "scheduled": "2026-12-15 09:30:00",
+   "status_id": 60,
+   "part": "GADGET-L",
+   "description": "Gadget, large",
+   "qty": 12,
+   "unit_price": 59.0,
+   "amount": 708.0,
+   "margin_pct": 0.1167
+  },
+  {
+   "so_num": "5105",
+   "line": 1,
+   "customer": "Brightline Tools",
+   "order_date": "2026-11-21",
+   "scheduled": "2026-11-21 14:05:33",
+   "status_id": 25,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 4,
+   "unit_price": 112.5,
+   "amount": 450.0,
+   "margin_pct": 0.1513
+  },
+  {
+   "so_num": "5105",
+   "line": 2,
+   "customer": "Brightline Tools",
+   "order_date": "2026-11-21",
+   "scheduled": "2026-11-21 09:30:00",
+   "status_id": 25,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 4,
+   "unit_price": 0.1875,
+   "amount": 0.75,
+   "margin_pct": 0.2077
+  },
+  {
+   "so_num": "5105",
+   "line": 3,
+   "customer": "Brightline Tools",
+   "order_date": "2026-11-21",
+   "scheduled": "2026-11-21 09:30:00",
+   "status_id": 25,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 8,
+   "unit_price": 9.4325,
+   "amount": 75.46,
+   "margin_pct": 0.1048
+  },
+  {
+   "so_num": "5106",
+   "line": 1,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-04",
+   "scheduled": "2026-12-04 17:45:00",
+   "status_id": 25,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 250,
+   "unit_price": 6.0,
+   "amount": 1500.0,
+   "margin_pct": 0.0852
+  },
+  {
+   "so_num": "5106",
+   "line": 2,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-04",
+   "scheduled": "2026-12-04 08:00:00",
+   "status_id": 25,
+   "part": "GADGET-L",
+   "description": "Gadget, large",
+   "qty": 8,
+   "unit_price": 59.0,
+   "amount": 472.0,
+   "margin_pct": 0.1258
+  },
+  {
+   "so_num": "5106",
+   "line": 3,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-04",
+   "scheduled": "2026-12-04 08:00:00",
+   "status_id": 25,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 12,
+   "unit_price": 9.4325,
+   "amount": 113.19,
+   "margin_pct": 0.1004
+  },
+  {
+   "so_num": "5106",
+   "line": 4,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-04",
+   "scheduled": "2026-12-04 14:05:33",
+   "status_id": 25,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 2500,
+   "unit_price": 0.1875,
+   "amount": 468.75,
+   "margin_pct": 0.3119
+  },
+  {
+   "so_num": "5107",
+   "line": 1,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-11",
+   "scheduled": "2026-12-11 14:05:33",
+   "status_id": 20,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 96,
+   "unit_price": 112.5,
+   "amount": 10800.0,
+   "margin_pct": 0.2225
+  },
+  {
+   "so_num": "5107",
+   "line": 2,
+   "customer": "Brightline Tools",
+   "order_date": "2026-12-11",
+   "scheduled": "2026-12-11 08:00:00",
+   "status_id": 20,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 8,
+   "unit_price": 9.4325,
+   "amount": 75.46,
+   "margin_pct": 0.2143
+  },
+  {
+   "so_num": "5108",
+   "line": 1,
+   "customer": "Cedar Works",
+   "order_date": "2026-11-27",
+   "scheduled": "2026-11-27 08:00:00",
+   "status_id": 20,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 250,
+   "unit_price": 0.1875,
+   "amount": 46.88,
+   "margin_pct": 0.1516
+  },
+  {
+   "so_num": "5108",
+   "line": 2,
+   "customer": "Cedar Works",
+   "order_date": "2026-11-27",
+   "scheduled": "2026-11-27 08:00:00",
+   "status_id": 20,
+   "part": "GADGET-L",
+   "description": "Gadget, large",
+   "qty": 8,
+   "unit_price": 59.0,
+   "amount": 472.0,
+   "margin_pct": 0.0943
+  },
+  {
+   "so_num": "5109",
+   "line": 1,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-01",
+   "scheduled": "2026-12-01 08:00:00",
+   "status_id": 20,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 250,
+   "unit_price": 6.0,
+   "amount": 1500.0,
+   "margin_pct": 0.3427
+  },
+  {
+   "so_num": "5109",
+   "line": 2,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-01",
+   "scheduled": "2026-12-01 17:45:00",
+   "status_id": 20,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 1200,
+   "unit_price": 112.5,
+   "amount": 135000.0,
+   "margin_pct": 0.2113
+  },
+  {
+   "so_num": "5110",
+   "line": 1,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-10",
+   "scheduled": "2026-12-10 08:00:00",
+   "status_id": 25,
+   "part": "BOLT-M8",
+   "description": "Hex bolt M8 x 40",
+   "qty": 96,
+   "unit_price": 0.1875,
+   "amount": 18.0,
+   "margin_pct": 0.2844
+  },
+  {
+   "so_num": "5110",
+   "line": 2,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-10",
+   "scheduled": "2026-12-10 09:30:00",
+   "status_id": 25,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 1200,
+   "unit_price": 6.0,
+   "amount": 7200.0,
+   "margin_pct": 0.1233
+  },
+  {
+   "so_num": "5111",
+   "line": 1,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-14",
+   "scheduled": "2026-12-14 14:05:33",
+   "status_id": 20,
+   "part": "PANEL-A",
+   "description": "Steel panel A",
+   "qty": 40,
+   "unit_price": 112.5,
+   "amount": 4500.0,
+   "margin_pct": 0.1857
+  },
+  {
+   "so_num": "5111",
+   "line": 2,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-14",
+   "scheduled": "2026-12-14 14:05:33",
+   "status_id": 20,
+   "part": "SEAL-KIT",
+   "description": "Seal kit",
+   "qty": 96,
+   "unit_price": 9.4325,
+   "amount": 905.52,
+   "margin_pct": 0.3266
+  },
+  {
+   "so_num": "5111",
+   "line": 3,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-14",
+   "scheduled": "2026-12-14 14:05:33",
+   "status_id": 20,
+   "part": "CABLE-2M",
+   "description": "Cable, 2 m",
+   "qty": 40,
+   "unit_price": 6.0,
+   "amount": 240.0,
+   "margin_pct": 0.3136
+  },
+  {
+   "so_num": "5111",
+   "line": 4,
+   "customer": "Cedar Works",
+   "order_date": "2026-12-14",
+   "scheduled": "2026-12-14 09:30:00",
+   "status_id": 20,
+   "part": "MOTOR-X",
+   "description": "Motor, 0.5 hp",
+   "qty": 8,
+   "unit_price": 215.0,
+   "amount": 1720.0,
+   "margin_pct": 0.2852
+  }
+ ],
+ "parameters": {
+  "status": [
+   {
+    "id": "20",
+    "name": "Issued"
+   },
+   {
+    "id": "25",
+    "name": "In Progress"
+   },
+   {
+    "id": "60",
+    "name": "Fulfilled"
+   }
+  ]
+ }
+}
+</script>
+
+<script>
+// Preview only: ?layout=one|flat rewrites group_by before cloudpages.js reads it.
+(function () {
+  var layout = (new URLSearchParams(location.search).get('layout')) || 'two';
+  var el = document.getElementById('settings');
+  var s = JSON.parse(el.textContent);
+  if (layout === 'one') s.group_by = 'customer';
+  if (layout === 'flat') { delete s.group_by; delete s.group_totals; }
+  el.textContent = JSON.stringify(s);
+  document.querySelectorAll('.layouts a').forEach(function (a) {
+    if (a.getAttribute('href') === '?layout=' + layout) a.classList.add('active');
+  });
+})();
+</script>
+</body>
+</html>
